@@ -132,7 +132,6 @@
 
 <script>
 $(document).ready(function(){
-
     // ---------------------------------------------------------
     // 1. NAVIGATION
     // ---------------------------------------------------------
@@ -148,33 +147,43 @@ $(document).ready(function(){
         $("#modifyPage").hide();
         $("#formPage").show();
     });
-
     // ---------------------------------------------------------
     // 2. MODIFY PAGE LOGIC
     // ---------------------------------------------------------
     function loadStudentNames() {
-        $.post("<?php echo base_url('student/get_all_names_json'); ?>", function(res){
-            var names = JSON.parse(res);
+       $.ajax({
+        url: "<?php echo base_url('student/get_all_names_json'); ?>",
+        type: "POST",
+        success: function(res){
+            var names=JSON.parse(res);
             $("#modify_name").autocomplete({
                 source: names,
                 minLength: 1,
-                autoFocus: true,
-                select: function(event, ui) {
-                    $(this).val(ui.item.value);
-                    $("#showDetails").click(); 
+                autoFocus:true,
+                select:function(event,ui){
+                    $(this).val(ui.items.value);
+                    $("#showDetails").click();
                 }
             });
-        });
+        },
+        error: function(){
+            alert("Error loading student names.");
+        }
+       });
     }
 
     $("#showDetails").click(function(){
         var name = $("#modify_name").val();
         if(!name){ alert('Enter name'); return; }
         
-        $.post("<?php echo base_url('student/get_by_name'); ?>", { name: name }, function(res){
-            var data = JSON.parse(res);
-            if(data.status == 'error'){
-                $("#modifyResult").html('<div class="alert alert-warning">'+data.message+'</div>');
+        $.ajax({
+            url: "<?php echo base_url('student/get_by_name'); ?>", 
+            type: "POST",
+            data: { name:name},
+            success: function(res){
+                var data = JSON.parse(res);
+                if(data.status == 'error'){
+                    $("#modifyResult").html('<div class="alert alert-warning">'+data.message+'</div>');
                 return;
             }
             // Build Form
@@ -197,32 +206,46 @@ $(document).ready(function(){
             html += '<button class="btn btn-secondary ms-2" id="cancelEdit">Cancel</button>';
             html += '</div>';
             $("#modifyResult").html(html);
-        });
+        },
+        error: function(){
+            $("modifyResult").html('<div class="alert alert-danger">Error retrieveing details.</div>');
+        }
+    });
     });
 
     $(document).on('click', '#saveEdit', function(){
         $("#err_edit_Name, #err_edit_phone_no, #err_edit_email").text(""); 
         var id = $("#edit_sno").val();
-        $.post("<?php echo base_url('student/update'); ?>", {
-            sno: id,
-            Name: $("#edit_Name").val(),
-            roll_no: $("#edit_roll_no").val(),
-            address: $("#edit_address").val(),
-            parents_name: $("#edit_parents_name").val(),
-            phone_no: $("#edit_phone_no").val(),
-            email: $("#edit_email").val(),
-            dob: $("#edit_dob").val()
-        }, function(res){
-            var data = JSON.parse(res);
-            if(data.status == 'error'){
-                if (data.errors) {
-                    if(data.errors.Name) $("#err_edit_Name").html(data.errors.Name);
-                    if(data.errors.phone_no) $("#err_edit_phone_no").html(data.errors.phone_no);
-                    if(data.errors.email) $("#err_edit_email").html(data.errors.email);
-                } else { $("#modifyResult").prepend('<div class="alert alert-danger">Unknown error</div>'); }
-                return;
+        $.ajax({
+            url: "<?php echo base_url('student/update'); ?>",
+            type: "POST",
+            data: {
+                sno: id,
+                Name: $("#edit_Name").val(),
+                roll_no: $("#edit_roll_no").val(),
+                address: $("#edit_address").val(),
+                parents_name: $("#edit_parents_name").val(),
+                phone_no: $("#edit_phone_no").val(),
+                email: $("#edit_email").val(),
+                dob: $("#edit_dob").val()
+            },
+            success: function(res) {
+                var data = JSON.parse(res);
+                if(data.status == 'error'){
+                    if (data.errors) {
+                        if(data.errors.Name) $("#err_edit_Name").html(data.errors.Name);
+                        if(data.errors.phone_no) $("#err_edit_phone_no").html(data.errors.phone_no);
+                        if(data.errors.email) $("#err_edit_email").html(data.errors.email);
+                    } else { 
+                        $("#modifyResult").prepend('<div class="alert alert-danger">Unknown error</div>'); 
+                    }
+                    return;
+                }
+                $("#modifyResult").html('<div class="alert alert-success">Updated Successfully!</div>');
+            },
+            error: function() {
+                alert("Error updating student.");
             }
-            $("#modifyResult").html('<div class="alert alert-success">Updated Successfully!</div>');
         });
     });
 
@@ -230,12 +253,24 @@ $(document).ready(function(){
         var id = $("#edit_sno").val();
         if (!id) { alert('No student id'); return; }
         if (!confirm('Delete this record?')) return;
-        $.post("<?php echo base_url('student/delete'); ?>/" + id, function (res) {
-            try {
-                var data = JSON.parse(res);
-                if (data.status === 'success') $("#modifyResult").html('<div class="alert alert-success">Record deleted</div>');
-                else $("#modifyResult").prepend('<div class="alert alert-danger">Could not delete</div>');
-            } catch (e) { alert('Delete failed'); }
+       $.ajax({
+            url: "<?php echo base_url('student/delete'); ?>/" + id,
+            type: "POST",
+            success: function(res) {
+                try {
+                    var data = JSON.parse(res);
+                    if (data.status === 'success') {
+                        $("#modifyResult").html('<div class="alert alert-success">Record deleted</div>');
+                    } else {
+                        $("#modifyResult").prepend('<div class="alert alert-danger">Could not delete</div>');
+                    }
+                } catch (e) { 
+                    alert('Delete failed (Invalid JSON response)'); 
+                }
+            },
+            error: function() {
+                alert("Error deleting record.");
+            }
         });
     });
 
@@ -253,22 +288,35 @@ $(document).ready(function(){
     $("#submit").click(function(){
         var url = "<?php echo base_url('student/insert'); ?>";
         clearErrors();
-        $.post(url, {
-            sno: $("#sno").val(), Name: $("#Name").val(), roll_no: $("#roll_no").val(),
-            address: $("#address").val(), parents_name: $("#parents_name").val(),
-            phone_no: $("#phone_no").val(), email: $("#email").val(), dob: $("#dob").val()
-        }, function(res){
-            var data = JSON.parse(res);
-            if (data.status == 'error') {
-                if (data.errors.Name) $("#err_Name").html(data.errors.Name);
-                if (data.errors.roll_no) $("#err_roll_no").html(data.errors.roll_no);
-                if (data.errors.phone_no) $("#err_phone_no").html(data.errors.phone_no);
-                if (data.errors.email) $("#err_email").html(data.errors.email);
-                return;
+         $.ajax({
+            url: url,
+            type: "POST",
+            data: {
+                sno: $("#sno").val(),
+                Name: $("#Name").val(),
+                roll_no: $("#roll_no").val(),
+                address: $("#address").val(),
+                parents_name: $("#parents_name").val(),
+                phone_no: $("#phone_no").val(),
+                email: $("#email").val(),
+                dob: $("#dob").val()
+            },
+            success: function(res) {
+                var data = JSON.parse(res);
+                if (data.status == 'error') {
+                    if (data.errors.Name) $("#err_Name").html(data.errors.Name);
+                    if (data.errors.roll_no) $("#err_roll_no").html(data.errors.roll_no);
+                    if (data.errors.phone_no) $("#err_phone_no").html(data.errors.phone_no);
+                    if (data.errors.email) $("#err_email").html(data.errors.email);
+                    return;
+                }
+                $("#message").html('<div class="alert alert-success">' + data.message + '</div>');
+                clearForm();
+            },
+            error: function() {
+                $("#message").html('<div class="alert alert-danger">Server Error. Please try again.</div>');
             }
-            $("#message").html('<div class="alert alert-success">' + data.message + '</div>');
-            clearForm();
-        });   
+        });
     });
     
     $('#formPage input').on('keydown', function(e) {

@@ -44,7 +44,7 @@ class Student_model extends CI_Model {
         $this->db->where('sno', $id);
         $old_data = $this->db->get('student_details')->row_array();
         // --- STEP 2: INSERT OLD DATA INTO HISTORY TABLE ---
-        if ($old_data) {
+        if ($old_data){
             $history_data = array(
                 'original_student_id' => $old_data['sno'],
                 'Name'                => $old_data['Name'],
